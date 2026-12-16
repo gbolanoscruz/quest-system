@@ -1,1 +1,60 @@
-# quest-system
+# Quest System
+
+A personal executive assistant and gamified **Quest Manager** (*Second Brain* + AI Agent) designed to reduce mental load. Inspired by RPG quest trackers, it combines an always-visible **Android Home Screen Widget**, voice-driven AI task capture, recurring habits, entity tagging (people, pets, items), and multi-platform sync on a **$0/month cloud architecture**.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Android([Android App + Glance Widget<br/>Kotlin / Compose / AlarmManager]) -->|HTTPS / JWT| API[Quest System API<br/>Rust + Axum + SQLx]
+    Web([Web App<br/>Next.js + Tailwind]) -->|HTTPS / JWT| API
+    TG([Telegram Bot<br/>Voice & Approvals]) -->|Webhook / Bot API| API
+
+    API -->|SQLx + pgvector| DB[(Neon PostgreSQL<br/>Quests, RRULE, Memory)]
+    API -->|Presigned URLs| R2[(Cloudflare R2<br/>Audio / Photo / Video)]
+    API -->|Function Calling & Audio| LLM[Gemini API<br/>AI Agent]
+    API -->|OAuth 2.0| GCal[Google Calendar API]
+```
+
+## Tech Stack
+
+| Layer | Technology | Hosting / Cost |
+| :--- | :--- | :--- |
+| **Backend API & Agent** | **Rust** (`axum`, `tokio`, `sqlx`, `utoipa`, `rrule`, `argon2`, `jsonwebtoken`) | Google Cloud Run ($0 Always Free) |
+| **Database & AI Memory** | PostgreSQL + `pgvector` | Neon Serverless PostgreSQL ($0) |
+| **Media Storage** | S3-compatible object storage (presigned URLs) | Cloudflare R2 ($0 — 10 GB) |
+| **Mobile App & Widget** | **Android Native** (Kotlin, Jetpack Compose, Jetpack Glance, Room, AlarmManager) | Personal / APK |
+| **Web Frontend** | **Next.js** (TypeScript, Tailwind CSS) | Cloudflare Workers ($0) |
+| **AI & Messaging (Phase 2+)** | Gemini API (native audio + tool calling), Telegram Bot (`teloxide`), Google Calendar | Free tiers ($0) |
+| **DevSecOps & CI/CD** | GitHub Actions, Trivy, CodeQL, Dependabot, GitHub Rulesets | GitHub ($0) |
+
+## Repository Structure
+
+```text
+quest-system/
+├── .github/
+│   ├── pull_request_template.md
+│   ├── dependabot.yml
+│   └── workflows/               # CI/CD and Trivy security scans
+├── backend/                     # Rust (Axum + SQLx) API, recurrence engine & AI agent
+├── web/                         # Next.js web interface
+├── android/                     # Native Android app + Jetpack Glance home screen widget
+├── docs/
+│   └── adr/                     # Architecture Decision Records
+├── CONTRIBUTING.md
+└── SECURITY.md
+```
+
+## Roadmap
+
+- [ ] **Phase 1 — Core & Widget:** Repo bootstrap, Rust/SQLx backend (Auth, Quests, Sub-quests, RRULE recurrences, Entities), Next.js Web MVP, Android App + Glance Widget + Local Alerts.
+- [ ] **Phase 2 — AI Assistant & Telegram:** Voice-to-Quest capture with human-in-the-loop approval, Telegram Bot integration, and `pgvector` conversation memory.
+- [ ] **Phase 3 — Real-World Context:** Google Calendar sync (birthdays & conflict detection), Cloudflare R2 multimedia attachments, and adaptive AI prioritization.
+- [ ] **Phase 4 — Agentic Actions:** Confirmation-gated drafting/sending of messages, reminders, and Android quick-action intents.
+
+## Architecture Decisions
+- [ADR-001: System Architecture & Rust Backend Stack](docs/adr/001-system-architecture.md)
+
+## Authors & Credits
+- **[@gbolanoscruz](https://github.com/gbolanoscruz)** — Architecture & Engineering
+- **[@TheRealAlendwarf](https://github.com/TheRealAlendwarf)** — Co-author, Concept & Product Design
