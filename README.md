@@ -74,6 +74,3 @@ cargo run
 ## Authors & Credits
 - **[@gbolanoscruz](https://github.com/gbolanoscruz)** — Architecture & Engineering
 - **[@TheRealAlendwarf](https://github.com/TheRealAlendwarf)** — Co-author, Concept & Product Design
-
-## test
-mi password para la app es: Vicente53
