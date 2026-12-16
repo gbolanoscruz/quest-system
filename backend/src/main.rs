@@ -15,6 +15,19 @@ async fn main() {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
+    let jwt_secret = match std::env::var("JWT_SECRET") {
+        Ok(secret) if secret.len() >= 32 => secret,
+        Ok(_) => {
+            panic!("JWT_SECRET must be at least 32 characters long");
+        }
+        Err(_) => {
+            tracing::warn!(
+                "JWT_SECRET not set; using local development secret (do not use in production)"
+            );
+            "quest-system-local-dev-secret-change-me-32chars".to_string()
+        }
+    };
+
     let db = match std::env::var("DATABASE_URL") {
         Ok(database_url) if !database_url.trim().is_empty() => {
             let pool = PgPoolOptions::new()
@@ -42,7 +55,7 @@ async fn main() {
         .unwrap_or(8080);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
-    let app = build_router(AppState { db });
+    let app = build_router(AppState { db, jwt_secret });
 
     tracing::info!("Quest System backend listening on http://{addr}");
 

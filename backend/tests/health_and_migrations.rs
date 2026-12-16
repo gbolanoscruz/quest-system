@@ -9,7 +9,10 @@ use tower::ServiceExt;
 
 #[tokio::test]
 async fn health_endpoint_returns_ok() {
-    let app = build_router(AppState { db: None });
+    let app = build_router(AppState {
+        db: None,
+        jwt_secret: "test-secret-key-at-least-32-chars-long".to_string(),
+    });
 
     let response = app
         .oneshot(
@@ -57,7 +60,10 @@ async fn migrations_and_ready_endpoint_work_with_postgres() {
 
     assert_eq!(table_count, 6, "all 6 V1 tables should exist");
 
-    let app = build_router(AppState { db: Some(pool) });
+    let app = build_router(AppState {
+        db: Some(pool),
+        jwt_secret: "test-secret-key-at-least-32-chars-long".to_string(),
+    });
     let response = app
         .oneshot(
             Request::builder()
