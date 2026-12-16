@@ -44,6 +44,22 @@ quest-system/
 ├── CONTRIBUTING.md
 └── SECURITY.md
 ```
+## Backend Local Setup & Current Endpoints
+
+Copy `backend/.env.example` to `backend/.env` (never commit `.env`), configure `DATABASE_URL` and `JWT_SECRET` (32+ characters), and run:
+
+```bash
+cd backend
+cargo run
+```
+
+| Method | Path | Auth | Description |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/health` | Public | Liveness check |
+| `GET` | `/health/ready` | Public | PostgreSQL readiness check |
+| `POST` | `/api/auth/register` | Public | Register user (Argon2id) and issue JWT |
+| `POST` | `/api/auth/login` | Public | Authenticate user and issue JWT |
+| `GET` | `/api/auth/me` | Bearer JWT | Return authenticated user profile |
 
 ## Roadmap
 

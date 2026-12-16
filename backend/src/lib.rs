@@ -1,11 +1,25 @@
+pub mod auth;
+pub mod error;
+
 use axum::{Json, Router, extract::State, http::StatusCode, response::IntoResponse, routing::get};
 use serde::Serialize;
 use sqlx::PgPool;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
+use crate::error::ApiError;
+
 #[derive(Clone)]
 pub struct AppState {
     pub db: Option<PgPool>,
+    pub jwt_secret: String,
+}
+
+impl AppState {
+    pub fn require_db(&self) -> Result<&PgPool, ApiError> {
+        self.db
+            .as_ref()
+            .ok_or_else(|| ApiError::ServiceUnavailable("database is not configured".to_string()))
+    }
 }
 
 #[derive(Serialize)]
@@ -24,6 +38,7 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_handler))
         .route("/health/ready", get(ready_handler))
+        .merge(auth::router())
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
         .with_state(state)
