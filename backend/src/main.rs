@@ -20,12 +20,7 @@ async fn main() {
         Ok(_) => {
             panic!("JWT_SECRET must be at least 32 characters long");
         }
-        Err(_) => {
-            tracing::warn!(
-                "JWT_SECRET not set; using local development secret (do not use in production)"
-            );
-            "quest-system-local-dev-secret-change-me-32chars".to_string()
-        }
+        Err(_) => panic!("JWT_SECRET must be set"),
     };
 
     let db = match std::env::var("DATABASE_URL") {
