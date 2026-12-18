@@ -19,7 +19,7 @@ The architecture must run on a **$0/month cloud budget** while supporting scale-
 
 Adopt a **centralized API + multi-client monorepo** with a **Rust** backend:
 
-1. **Backend (`backend/`):** **Rust** using `axum` (HTTP), `tokio` (async runtime), `sqlx` (PostgreSQL driver + compile-time checked queries & SQL migrations), `serde` + `utoipa` (OpenAPI/Swagger), `argon2` + `jsonwebtoken` (auth), and `rrule` (RFC 5545 recurrence rules). Deployed to **Google Cloud Run** (`--min-instances=0`) as a minimal container image.
+1. **Backend (`backend/`):** **Rust** using `axum` (HTTP), `tokio` (async runtime), `sqlx` (PostgreSQL driver + compile-time checked queries & SQL migrations), `serde` + `utoipa` (OpenAPI/Swagger), `argon2` + `jsonwebtoken` v10 (auth; HMAC-only RustCrypto provider), and `rrule` (RFC 5545 recurrence rules). Deployed to **Google Cloud Run** (`--min-instances=0`) as a minimal container image.
 2. **Database:** **Neon Serverless PostgreSQL** with `pgvector` enabled for future semantic memory across prior AI chats, avoiding a separate vector database.
 3. **Media Storage:** **Cloudflare R2** using backend-issued presigned URLs so binary uploads (audio, photos, video) bypass the API container and PostgreSQL.
 4. **Mobile Client (`android/`):** **Native Android** with Kotlin, Jetpack Compose, **Jetpack Glance** (interactive home screen widget), Room (offline-first local cache), `AlarmManager` (exact reminders), and `WorkManager` (recurring sync).

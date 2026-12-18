@@ -15,6 +15,7 @@ async fn health_endpoint_returns_ok() {
     });
 
     let response = app
+        .clone()
         .oneshot(
             Request::builder()
                 .uri("/health")
@@ -30,6 +31,18 @@ async fn health_endpoint_returns_ok() {
     let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(json["status"], "ok");
     assert_eq!(json["service"], "quest-system-backend");
+
+    let readiness_response = app
+        .oneshot(
+            Request::builder()
+                .uri("/health/ready")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(readiness_response.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test]

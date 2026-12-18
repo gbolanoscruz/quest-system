@@ -8,13 +8,15 @@ use axum::{
     http::{StatusCode, header, request::Parts},
     routing::{get, post},
 };
-use chrono::{DateTime, Utc};
 use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{AppState, error::ApiError};
+
+mod crypto;
 
 const TOKEN_TTL_SECONDS: u64 = 60 * 60 * 24; // 24 horas
 
@@ -58,6 +60,7 @@ impl FromRequestParts<AppState> for AuthUser {
             .filter(|t| !t.is_empty())
             .ok_or_else(|| ApiError::Unauthorized("invalid Bearer token format".to_string()))?;
 
+        crypto::install_provider()?;
         let token_data = decode::<Claims>(
             token,
             &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
@@ -95,7 +98,8 @@ pub struct UserResponse {
     pub email: String,
     pub display_name: String,
     pub timezone: String,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Serialize)]
@@ -113,7 +117,7 @@ struct UserRow {
     display_name: String,
     password_hash: String,
     timezone: String,
-    created_at: DateTime<Utc>,
+    created_at: OffsetDateTime,
 }
 
 impl From<UserRow> for UserResponse {
@@ -276,7 +280,8 @@ async fn verify_password(password: String, password_hash: String) -> Result<bool
 }
 
 fn issue_token(user_id: Uuid, email: &str, secret: &str) -> Result<String, ApiError> {
-    let now = u64::try_from(Utc::now().timestamp()).unwrap_or(0);
+    crypto::install_provider()?;
+    let now = u64::try_from(OffsetDateTime::now_utc().unix_timestamp()).unwrap_or(0);
     let claims = Claims {
         sub: user_id.to_string(),
         email: email.to_string(),

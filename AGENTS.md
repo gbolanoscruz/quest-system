@@ -21,7 +21,7 @@ This repository (`gbolanoscruz/quest-system`) is developed with a **hybrid human
 - **Error Handling:** Return `Result<..., crate::error::ApiError>` from handlers; never expose raw database or internal error strings to clients.
 - **Cryptography:**
   - Passwords: `argon2` (Argon2id) executed inside `tokio::task::spawn_blocking`.
-  - JWTs: `jsonwebtoken` v10 with the `rust_crypto` feature (pure Rust, no C/CMake dependencies).
+  - JWTs: `jsonwebtoken` v10 with a RustCrypto HMAC-only provider (`hmac` + `sha2`); do not enable unused asymmetric algorithms or PEM parsing.
 - **Migrations:** Never edit an existing migration file in `backend/migrations/` once merged to `main`. Always create a new timestamped `.sql` migration for schema changes.
 - **Testing:** Put integration tests in `backend/tests/`. Tests requiring PostgreSQL must read `DATABASE_URL` and skip cleanly if unset locally while running in full on GitHub Actions CI.
 
