@@ -3,6 +3,7 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
+use jsonwebtoken::{Algorithm, EncodingKey, Header, encode, errors::ErrorKind};
 use quest_system_backend::{AppState, build_router, run_migrations};
 use serde_json::{Value, json};
 use sqlx::postgres::PgPoolOptions;
@@ -54,6 +55,17 @@ async fn me_rejects_missing_and_invalid_tokens() {
         .await
         .unwrap();
     assert_eq!(res_invalid_scheme.status(), StatusCode::UNAUTHORIZED);
+
+    let unsupported_algorithm_error = encode(
+        &Header::new(Algorithm::RS256),
+        &json!({"sub": "not-a-user"}),
+        &EncodingKey::from_secret(TEST_SECRET.as_bytes()),
+    )
+    .unwrap_err();
+    assert_eq!(
+        unsupported_algorithm_error.kind(),
+        &ErrorKind::InvalidAlgorithm
+    );
 }
 
 #[tokio::test]
@@ -224,6 +236,11 @@ async fn register_login_and_me_flow_with_postgres() {
     let login_body = login_res.into_body().collect().await.unwrap().to_bytes();
     let login_json: Value = serde_json::from_slice(&login_body).unwrap();
     let token = login_json["access_token"].as_str().unwrap();
+    let created_at = login_json["user"]["created_at"].as_str().unwrap();
+    assert!(
+        time::OffsetDateTime::parse(created_at, &time::format_description::well_known::Rfc3339)
+            .is_ok()
+    );
 
     // 5. GET /api/auth/me with Bearer token -> 200 OK
     let me_req = Request::builder()
