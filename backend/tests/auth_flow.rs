@@ -31,6 +31,7 @@ async fn me_rejects_missing_and_invalid_tokens() {
     assert_eq!(res_missing.status(), StatusCode::UNAUTHORIZED);
 
     let res_invalid = app
+        .clone()
         .oneshot(
             Request::builder()
                 .uri("/api/auth/me")
@@ -41,6 +42,46 @@ async fn me_rejects_missing_and_invalid_tokens() {
         .await
         .unwrap();
     assert_eq!(res_invalid.status(), StatusCode::UNAUTHORIZED);
+
+    let res_invalid_scheme = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/auth/me")
+                .header(header::AUTHORIZATION, "Basic credentials")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_invalid_scheme.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn register_returns_service_unavailable_without_database() {
+    let app = build_router(AppState {
+        db: None,
+        jwt_secret: TEST_SECRET.to_string(),
+    });
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "email": "hero@questsystem.dev",
+                        "display_name": "Hero",
+                        "password": "valid-password"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test]
@@ -66,6 +107,49 @@ async fn register_login_and_me_flow_with_postgres() {
     });
 
     let unique_email = format!("hero-{}@questsystem.dev", Uuid::new_v4());
+
+    for invalid_payload in [
+        json!({
+            "email": "invalid",
+            "display_name": "Hero",
+            "password": "valid-password"
+        }),
+        json!({
+            "email": format!("empty-name-{}@questsystem.dev", Uuid::new_v4()),
+            "display_name": " ",
+            "password": "valid-password"
+        }),
+        json!({
+            "email": format!("long-name-{}@questsystem.dev", Uuid::new_v4()),
+            "display_name": "a".repeat(121),
+            "password": "valid-password"
+        }),
+        json!({
+            "email": format!("short-password-{}@questsystem.dev", Uuid::new_v4()),
+            "display_name": "Hero",
+            "password": "short"
+        }),
+        json!({
+            "email": format!("long-password-{}@questsystem.dev", Uuid::new_v4()),
+            "display_name": "Hero",
+            "password": "a".repeat(129)
+        }),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/auth/register")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(invalid_payload.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
 
     // 1. Register -> 201 Created
     let register_req = Request::builder()
