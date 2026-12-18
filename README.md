@@ -70,6 +70,7 @@ cargo run
 
 ## Architecture Decisions
 - [ADR-001: System Architecture & Rust Backend Stack](docs/adr/001-system-architecture.md)
+- [ADR-002: Domain Model for Quests, Sub-Quests, RRULE Recurrences & Related Entities](docs/adr/002-domain-model-quests-and-entities.md)
 
 ## Authors & Credits
 - **[@gbolanoscruz](https://github.com/gbolanoscruz)** — Architecture & Engineering
