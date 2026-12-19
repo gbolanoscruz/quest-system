@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod error;
+pub mod quests;
 
 use axum::{Json, Router, extract::State, http::StatusCode, response::IntoResponse, routing::get};
 use serde::Serialize;
@@ -39,6 +40,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/health", get(health_handler))
         .route("/health/ready", get(ready_handler))
         .merge(auth::router())
+        .merge(quests::router())
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
         .with_state(state)
