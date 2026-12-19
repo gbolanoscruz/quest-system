@@ -9,6 +9,7 @@ use serde::Serialize;
 pub enum ApiError {
     BadRequest(String),
     Unauthorized(String),
+    NotFound(String),
     Conflict(String),
     ServiceUnavailable(String),
     Internal(String),
@@ -24,6 +25,7 @@ impl IntoResponse for ApiError {
         let (status, message) = match self {
             Self::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg),
             Self::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, msg),
+            Self::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
             Self::Conflict(msg) => (StatusCode::CONFLICT, msg),
             Self::ServiceUnavailable(msg) => (StatusCode::SERVICE_UNAVAILABLE, msg),
             Self::Internal(msg) => {
