@@ -139,6 +139,10 @@ async fn quests_crud_sequential_subquests_and_user_isolation_with_postgres() {
             "start_at": "2026-12-20T18:00:00Z",
             "due_at": "2026-12-18T12:00:00Z"
         }),
+        json!({
+            "title": "Too many sub-quests",
+            "sub_quests": (0..101).map(|i| json!({ "title": format!("Step {i}") })).collect::<Vec<_>>()
+        }),
     ] {
         let (status, _) = send_json(
             &app,

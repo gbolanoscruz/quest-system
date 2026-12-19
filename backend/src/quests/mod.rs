@@ -13,6 +13,8 @@ use uuid::Uuid;
 
 use crate::{AppState, auth::AuthUser, error::ApiError};
 
+const MAX_SUB_QUESTS_PER_QUEST: usize = 100;
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/quests", post(create_quest).get(list_quests))
@@ -203,7 +205,13 @@ async fn create_quest(
     validate_estimated_minutes(payload.estimated_minutes)?;
     validate_date_window(payload.start_at, payload.due_at)?;
 
-    let mut validated_sub_quests = Vec::with_capacity(payload.sub_quests.len());
+    if payload.sub_quests.len() > MAX_SUB_QUESTS_PER_QUEST {
+        return Err(ApiError::BadRequest(format!(
+            "a quest cannot have more than {MAX_SUB_QUESTS_PER_QUEST} sub-quests"
+        )));
+    }
+
+    let mut validated_sub_quests = Vec::new();
     for (idx, sub) in payload.sub_quests.into_iter().enumerate() {
         let sub_title = validate_title(&sub.title)?;
         let position = sub
@@ -248,7 +256,7 @@ async fn create_quest(
     .await
     .map_err(|err| ApiError::Internal(err.to_string()))?;
 
-    let mut sub_quests = Vec::with_capacity(validated_sub_quests.len());
+    let mut sub_quests = Vec::new();
     for (sub_title, position, is_sequential) in validated_sub_quests {
         let inserted = sqlx::query_as::<_, SubQuestResponse>(
             "INSERT INTO sub_quests (quest_id, title, position, is_sequential)
