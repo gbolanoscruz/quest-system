@@ -30,6 +30,11 @@ async fn maps_errors_to_status_and_safe_messages() {
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal server error",
         ),
+        (
+            ApiError::NotFound("not found".to_string()),
+            StatusCode::NOT_FOUND,
+            "not found",
+        ),
     ];
 
     for (error, expected_status, expected_message) in cases {

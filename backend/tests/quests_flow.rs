@@ -121,6 +121,46 @@ async fn quests_crud_sequential_subquests_and_user_isolation_with_postgres() {
     assert_eq!(status, StatusCode::CREATED);
     let token_b = user_b["access_token"].as_str().unwrap().to_string();
 
+    // Empty list for a fresh user
+    let (status, empty_list) =
+        send_json(&app, Method::GET, "/api/quests", Some(&token_a), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(empty_list.as_array().unwrap().len(), 0);
+
+    // Validation errors -> 400 Bad Request
+    for invalid_payload in [
+        json!({ "title": "   " }),
+        json!({ "title": "Bad type", "quest_type": "EPIC" }),
+        json!({ "title": "Bad status", "status": "UNKNOWN" }),
+        json!({ "title": "Bad priority", "priority": 5 }),
+        json!({ "title": "Bad estimate", "estimated_minutes": 0 }),
+        json!({
+            "title": "Bad dates",
+            "start_at": "2026-12-20T18:00:00Z",
+            "due_at": "2026-12-18T12:00:00Z"
+        }),
+    ] {
+        let (status, _) = send_json(
+            &app,
+            Method::POST,
+            "/api/quests",
+            Some(&token_a),
+            Some(invalid_payload),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    let (status, _) = send_json(
+        &app,
+        Method::GET,
+        "/api/quests?status=INVALID",
+        Some(&token_a),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
     // User A creates a MAIN quest with 2 sequential sub-quests + 1 optional sub-quest
     let (status, created) = send_json(
         &app,
@@ -148,6 +188,13 @@ async fn quests_crud_sequential_subquests_and_user_isolation_with_postgres() {
     assert_eq!(created["priority"], 1);
     assert_eq!(created["progress"]["completed"], 0);
     assert_eq!(created["progress"]["total"], 3);
+    assert!(
+        time::OffsetDateTime::parse(
+            created["created_at"].as_str().unwrap(),
+            &time::format_description::well_known::Rfc3339,
+        )
+        .is_ok()
+    );
 
     let quest_id = created["id"].as_str().unwrap();
     let sub_1_id = created["sub_quests"][0]["id"].as_str().unwrap();
@@ -186,7 +233,7 @@ async fn quests_crud_sequential_subquests_and_user_isolation_with_postgres() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
 
-    // Completing optional Step 3 out of order succeeds
+    // Completing optional Step 3 out of order succeeds, and unchecking clears completed_at
     let (status, sub_3_updated) = send_json(
         &app,
         Method::PATCH,
@@ -197,6 +244,28 @@ async fn quests_crud_sequential_subquests_and_user_isolation_with_postgres() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sub_3_updated["is_completed"], true);
+
+    let (status, sub_3_unchecked) = send_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/quests/{quest_id}/sub-quests/{sub_3_id}"),
+        Some(&token_a),
+        Some(json!({ "is_completed": false })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(sub_3_unchecked["is_completed"], false);
+    assert!(sub_3_unchecked["completed_at"].is_null());
+
+    let (status, _) = send_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/quests/{quest_id}/sub-quests/{sub_3_id}"),
+        Some(&token_a),
+        Some(json!({ "is_completed": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
 
     // Completing Step 1 then Step 2 succeeds
     let (status, _) = send_json(
@@ -239,7 +308,12 @@ async fn quests_crud_sequential_subquests_and_user_isolation_with_postgres() {
         Method::PATCH,
         &format!("/api/quests/{quest_id}"),
         Some(&token_a),
-        Some(json!({ "status": "COMPLETED" })),
+        Some(json!({
+            "title": "Launch Quest System MVP v1",
+            "status": "COMPLETED",
+            "priority": 2,
+            "estimated_minutes": 120
+        })),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -256,6 +330,18 @@ async fn quests_crud_sequential_subquests_and_user_isolation_with_postgres() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(list.as_array().unwrap().len(), 1);
+
+    // Missing sub-quest -> 404 Not Found
+    let missing_sub_id = Uuid::new_v4();
+    let (status, _) = send_json(
+        &app,
+        Method::DELETE,
+        &format!("/api/quests/{quest_id}/sub-quests/{missing_sub_id}"),
+        Some(&token_a),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 
     // Add and delete an extra sub-quest, then delete the quest
     let (status, extra_sub) = send_json(

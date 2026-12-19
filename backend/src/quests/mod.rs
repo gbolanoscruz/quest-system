@@ -6,9 +6,9 @@ use axum::{
     http::StatusCode,
     routing::{get, patch, post},
 };
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{AppState, auth::AuthUser, error::ApiError};
@@ -49,8 +49,10 @@ pub struct CreateQuestRequest {
     pub status: Option<String>,
     pub priority: Option<i16>,
     pub estimated_minutes: Option<i32>,
-    pub start_at: Option<DateTime<Utc>>,
-    pub due_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub start_at: Option<OffsetDateTime>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub due_at: Option<OffsetDateTime>,
     pub rrule: Option<String>,
     #[serde(default)]
     pub sub_quests: Vec<CreateSubQuestInput>,
@@ -64,8 +66,10 @@ pub struct UpdateQuestRequest {
     pub status: Option<String>,
     pub priority: Option<i16>,
     pub estimated_minutes: Option<i32>,
-    pub start_at: Option<DateTime<Utc>>,
-    pub due_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub start_at: Option<OffsetDateTime>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub due_at: Option<OffsetDateTime>,
     pub rrule: Option<String>,
 }
 
@@ -110,9 +114,12 @@ pub struct SubQuestResponse {
     pub position: i32,
     pub is_sequential: bool,
     pub is_completed: bool,
-    pub completed_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub completed_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
 }
 
 #[derive(Debug, FromRow)]
@@ -125,12 +132,12 @@ struct QuestRow {
     status: String,
     priority: i16,
     estimated_minutes: Option<i32>,
-    start_at: Option<DateTime<Utc>>,
-    due_at: Option<DateTime<Utc>>,
+    start_at: Option<OffsetDateTime>,
+    due_at: Option<OffsetDateTime>,
     rrule: Option<String>,
-    completed_at: Option<DateTime<Utc>>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    completed_at: Option<OffsetDateTime>,
+    created_at: OffsetDateTime,
+    updated_at: OffsetDateTime,
 }
 
 #[derive(Debug, Serialize)]
@@ -143,12 +150,17 @@ pub struct QuestResponse {
     pub status: String,
     pub priority: i16,
     pub estimated_minutes: Option<i32>,
-    pub start_at: Option<DateTime<Utc>>,
-    pub due_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub start_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub due_at: Option<OffsetDateTime>,
     pub rrule: Option<String>,
-    pub completed_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub completed_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     pub progress: QuestProgress,
     pub sub_quests: Vec<SubQuestResponse>,
 }
@@ -201,7 +213,7 @@ async fn create_quest(
     }
 
     let completed_at = if status == "COMPLETED" {
-        Some(Utc::now())
+        Some(OffsetDateTime::now_utc())
     } else {
         None
     };
@@ -391,7 +403,9 @@ async fn update_quest(
         None => existing.rrule,
     };
     let completed_at = if status == "COMPLETED" {
-        existing.completed_at.or_else(|| Some(Utc::now()))
+        existing
+            .completed_at
+            .or_else(|| Some(OffsetDateTime::now_utc()))
     } else {
         None
     };
@@ -557,7 +571,9 @@ async fn update_sub_quest(
     }
 
     let completed_at = if is_completed {
-        existing.completed_at.or_else(|| Some(Utc::now()))
+        existing
+            .completed_at
+            .or_else(|| Some(OffsetDateTime::now_utc()))
     } else {
         None
     };
@@ -705,8 +721,8 @@ fn validate_estimated_minutes(estimated_minutes: Option<i32>) -> Result<(), ApiE
 }
 
 fn validate_date_window(
-    start_at: Option<DateTime<Utc>>,
-    due_at: Option<DateTime<Utc>>,
+    start_at: Option<OffsetDateTime>,
+    due_at: Option<OffsetDateTime>,
 ) -> Result<(), ApiError> {
     if let (Some(start), Some(due)) = (start_at, due_at)
         && due < start

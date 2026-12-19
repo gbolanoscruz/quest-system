@@ -19,7 +19,7 @@ Storing JWTs in browser `localStorage` or `sessionStorage` exposes tokens to XSS
 We keep the Rust backend strictly **header-based and client-agnostic**, and delegate browser cookie security to a thin **Backend-for-Frontend (BFF)** layer in Next.js:
 
 ### 1. Core API (`backend/` — Rust / Axum)
-- Continues accepting JWTs exclusively via the standard `Authorization: Bearer <token>` header validated by the `AuthUser` extractor (signed with `jsonwebtoken` v10 + `rust_crypto`).
+- Continues accepting JWTs exclusively via the standard `Authorization: Bearer <token>` header validated by the `AuthUser` extractor (signed with `jsonwebtoken` v10 using the HMAC-only RustCrypto provider).
 - Does **not** manage browser cookies, CSRF tokens, or frontend-specific session mechanics.
 
 ### 2. Web Client (`web/` — Next.js BFF Pattern)
