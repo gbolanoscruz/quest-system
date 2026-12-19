@@ -7,6 +7,7 @@ This repository (`gbolanoscruz/quest-system`) is developed with a **hybrid human
 - **Source of Truth:** Always check `docs/adr/` before introducing new patterns or dependencies:
   - `docs/adr/001-system-architecture.md` — Stack, hosting ($0), and DevSecOps choices.
   - `docs/adr/002-domain-model-quests-and-entities.md` — Quests, sub-quests, `RRULE` recurrences, `DRAFT_AI`, and related entities.
+  - `docs/adr/003-auth-session-storage-and-bff.md` — Auth token transport (`Authorization: Bearer` in Rust, `HttpOnly` BFF cookies in Next.js, Keystore in Android; never `localStorage`).
 
 ## 2. Monorepo Layout
 - `backend/` — Rust API (`edition = "2024"`, Axum 0.8, Tokio, SQLx, PostgreSQL 17).
