@@ -11,7 +11,7 @@ use sqlx::FromRow;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{AppState, auth::AuthUser, error::ApiError};
+use crate::{AppState, auth::AuthUser, entities::RelatedEntityResponse, error::ApiError};
 
 const MAX_SUB_QUESTS_PER_QUEST: usize = 100;
 
@@ -33,6 +33,7 @@ pub fn router() -> Router<AppState> {
 pub struct ListQuestsQuery {
     pub status: Option<String>,
     pub quest_type: Option<String>,
+    pub entity_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -142,6 +143,18 @@ struct QuestRow {
     updated_at: OffsetDateTime,
 }
 
+#[derive(Debug, FromRow)]
+struct QuestEntityRow {
+    quest_id: Uuid,
+    id: Uuid,
+    user_id: Uuid,
+    name: String,
+    entity_type: String,
+    notes: Option<String>,
+    created_at: OffsetDateTime,
+    updated_at: OffsetDateTime,
+}
+
 #[derive(Debug, Serialize)]
 pub struct QuestResponse {
     pub id: Uuid,
@@ -165,10 +178,15 @@ pub struct QuestResponse {
     pub updated_at: OffsetDateTime,
     pub progress: QuestProgress,
     pub sub_quests: Vec<SubQuestResponse>,
+    pub entities: Vec<RelatedEntityResponse>,
 }
 
 impl QuestResponse {
-    fn from_parts(row: QuestRow, sub_quests: Vec<SubQuestResponse>) -> Self {
+    fn from_parts(
+        row: QuestRow,
+        sub_quests: Vec<SubQuestResponse>,
+        entities: Vec<RelatedEntityResponse>,
+    ) -> Self {
         let progress = QuestProgress::from_sub_quests(&sub_quests);
         Self {
             id: row.id,
@@ -187,6 +205,7 @@ impl QuestResponse {
             updated_at: row.updated_at,
             progress,
             sub_quests,
+            entities,
         }
     }
 }
@@ -282,7 +301,7 @@ async fn create_quest(
 
     Ok((
         StatusCode::CREATED,
-        Json(QuestResponse::from_parts(quest, sub_quests)),
+        Json(QuestResponse::from_parts(quest, sub_quests, Vec::new())),
     ))
 }
 
@@ -310,11 +329,20 @@ async fn list_quests(
          WHERE user_id = $1
            AND ($2::TEXT IS NULL OR status = $2)
            AND ($3::TEXT IS NULL OR quest_type = $3)
+           AND (
+             $4::UUID IS NULL
+             OR EXISTS (
+               SELECT 1
+               FROM quest_entities qe
+               WHERE qe.quest_id = quests.id AND qe.entity_id = $4
+             )
+           )
          ORDER BY priority ASC, due_at ASC NULLS LAST, created_at DESC",
     )
     .bind(auth_user.user_id)
     .bind(status_filter)
     .bind(type_filter)
+    .bind(query.entity_id)
     .fetch_all(pool)
     .await
     .map_err(|err| ApiError::Internal(err.to_string()))?;
@@ -341,11 +369,42 @@ async fn list_quests(
         grouped.entry(sq.quest_id).or_default().push(sq);
     }
 
+    let all_entities = sqlx::query_as::<_, QuestEntityRow>(
+        "SELECT qe.quest_id, e.id, e.user_id, e.name, e.entity_type, e.notes,
+                e.created_at, e.updated_at
+         FROM quest_entities qe
+         INNER JOIN related_entities e ON e.id = qe.entity_id
+         WHERE qe.quest_id = ANY($1) AND e.user_id = $2
+         ORDER BY e.entity_type ASC, e.name ASC",
+    )
+    .bind(&quest_ids)
+    .bind(auth_user.user_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| ApiError::Internal(err.to_string()))?;
+
+    let mut grouped_entities: HashMap<Uuid, Vec<RelatedEntityResponse>> = HashMap::new();
+    for row in all_entities {
+        grouped_entities
+            .entry(row.quest_id)
+            .or_default()
+            .push(RelatedEntityResponse {
+                id: row.id,
+                user_id: row.user_id,
+                name: row.name,
+                entity_type: row.entity_type,
+                notes: row.notes,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            });
+    }
+
     let response = quests
         .into_iter()
         .map(|q| {
             let subs = grouped.remove(&q.id).unwrap_or_default();
-            QuestResponse::from_parts(q, subs)
+            let ents = grouped_entities.remove(&q.id).unwrap_or_default();
+            QuestResponse::from_parts(q, subs, ents)
         })
         .collect();
 
@@ -361,8 +420,9 @@ async fn get_quest(
 
     let quest = fetch_owned_quest(pool, quest_id, auth_user.user_id).await?;
     let sub_quests = fetch_sub_quests(pool, quest.id).await?;
+    let entities = fetch_quest_entities(pool, quest.id, auth_user.user_id).await?;
 
-    Ok(Json(QuestResponse::from_parts(quest, sub_quests)))
+    Ok(Json(QuestResponse::from_parts(quest, sub_quests, entities)))
 }
 
 async fn update_quest(
@@ -453,8 +513,11 @@ async fn update_quest(
     .map_err(|err| ApiError::Internal(err.to_string()))?;
 
     let sub_quests = fetch_sub_quests(pool, updated.id).await?;
+    let entities = fetch_quest_entities(pool, updated.id, auth_user.user_id).await?;
 
-    Ok(Json(QuestResponse::from_parts(updated, sub_quests)))
+    Ok(Json(QuestResponse::from_parts(
+        updated, sub_quests, entities,
+    )))
 }
 
 async fn delete_quest(
@@ -673,6 +736,25 @@ async fn fetch_sub_quests(
          ORDER BY position ASC, created_at ASC",
     )
     .bind(quest_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| ApiError::Internal(err.to_string()))
+}
+
+async fn fetch_quest_entities(
+    pool: &sqlx::PgPool,
+    quest_id: Uuid,
+    user_id: Uuid,
+) -> Result<Vec<RelatedEntityResponse>, ApiError> {
+    sqlx::query_as::<_, RelatedEntityResponse>(
+        "SELECT e.id, e.user_id, e.name, e.entity_type, e.notes, e.created_at, e.updated_at
+         FROM quest_entities qe
+         INNER JOIN related_entities e ON e.id = qe.entity_id
+         WHERE qe.quest_id = $1 AND e.user_id = $2
+         ORDER BY e.entity_type ASC, e.name ASC",
+    )
+    .bind(quest_id)
+    .bind(user_id)
     .fetch_all(pool)
     .await
     .map_err(|err| ApiError::Internal(err.to_string()))

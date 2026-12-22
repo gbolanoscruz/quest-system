@@ -60,6 +60,13 @@ cargo run
 | `POST` | `/api/auth/register` | Public | Register user (Argon2id) and issue JWT |
 | `POST` | `/api/auth/login` | Public | Authenticate user and issue JWT |
 | `GET` | `/api/auth/me` | Bearer JWT | Return authenticated user profile |
+| `POST` | `/api/quests` | Bearer JWT | Create a quest with optional initial sub-quests |
+| `GET` | `/api/quests` | Bearer JWT | List quests (optional `status`, `quest_type`, `entity_id` filters) |
+| `GET` / `PATCH` / `DELETE` | `/api/quests/{id}` | Bearer JWT | Retrieve, update, or delete an owned quest |
+| `POST` / `PATCH` / `DELETE` | `/api/quests/{id}/sub-quests[/{sub_id}]` | Bearer JWT | Manage sequential and optional sub-quests |
+| `POST` / `GET` | `/api/entities` | Bearer JWT | Create or list related entities (`PERSON`, `PET`, `PLACE`, `ITEM`, `OTHER`) |
+| `GET` / `PATCH` / `DELETE` | `/api/entities/{id}` | Bearer JWT | Retrieve, update, or delete an owned entity |
+| `POST` / `DELETE` | `/api/quests/{quest_id}/entities/{entity_id}` | Bearer JWT | Tag or untag a quest with a related entity |
 
 ## Roadmap
 
