@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod entities;
 pub mod error;
 pub mod quests;
 
@@ -41,6 +42,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/health/ready", get(ready_handler))
         .merge(auth::router())
         .merge(quests::router())
+        .merge(entities::router())
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
         .with_state(state)
