@@ -2,8 +2,8 @@ use std::sync::OnceLock;
 
 use hmac::{Hmac, KeyInit, Mac};
 use jsonwebtoken::{
-    Algorithm, DecodingKey, EncodingKey,
-    crypto::{CryptoProvider, JwkUtils, JwtSigner, JwtVerifier},
+    Algorithm, AlgorithmFamily, DecodingKey, EncodingKey,
+    crypto::{CryptoProvider, JwtSigner, JwtVerifier, KeyUtils},
     errors::{self, ErrorKind},
     signature::{self, Signer, Verifier},
 };
@@ -16,7 +16,7 @@ type HmacSha256 = Hmac<Sha256>;
 static HMAC_PROVIDER: CryptoProvider = CryptoProvider {
     signer_factory,
     verifier_factory,
-    jwk_utils: JwkUtils::new_unimplemented(),
+    key_utils: KeyUtils::new_unimplemented(),
 };
 
 static PROVIDER_INSTALLED: OnceLock<bool> = OnceLock::new();
@@ -37,9 +37,12 @@ fn signer_factory(algorithm: &Algorithm, key: &EncodingKey) -> errors::Result<Bo
     if *algorithm != Algorithm::HS256 {
         return Err(ErrorKind::InvalidAlgorithm.into());
     }
+    if key.family() != AlgorithmFamily::Hmac {
+        return Err(ErrorKind::InvalidKeyFormat.into());
+    }
 
-    let signer = HmacSha256::new_from_slice(key.try_get_hmac_secret()?)
-        .map_err(|_| ErrorKind::InvalidKeyFormat)?;
+    let signer =
+        HmacSha256::new_from_slice(key.as_bytes()).map_err(|_| ErrorKind::InvalidKeyFormat)?;
     Ok(Box::new(HmacSha256Signer(signer)))
 }
 
@@ -50,8 +53,11 @@ fn verifier_factory(
     if *algorithm != Algorithm::HS256 {
         return Err(ErrorKind::InvalidAlgorithm.into());
     }
+    if key.family() != AlgorithmFamily::Hmac {
+        return Err(ErrorKind::InvalidKeyFormat.into());
+    }
 
-    let verifier = HmacSha256::new_from_slice(key.try_get_hmac_secret()?)
+    let verifier = HmacSha256::new_from_slice(key.try_get_as_bytes()?)
         .map_err(|_| ErrorKind::InvalidKeyFormat)?;
     Ok(Box::new(HmacSha256Verifier(verifier)))
 }
@@ -80,7 +86,7 @@ impl Verifier<Vec<u8>> for HmacSha256Verifier {
         verifier.update(message);
         verifier
             .verify_slice(signature)
-            .map_err(signature::Error::from_source)
+            .map_err(|_| signature::Error::new())
     }
 }
 

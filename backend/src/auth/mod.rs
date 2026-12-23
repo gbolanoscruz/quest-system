@@ -61,12 +61,11 @@ impl FromRequestParts<AppState> for AuthUser {
             .ok_or_else(|| ApiError::Unauthorized("invalid Bearer token format".to_string()))?;
 
         crypto::install_provider()?;
-        let token_data = decode::<Claims>(
-            token,
-            &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
-            &Validation::default(),
-        )
-        .map_err(|_| ApiError::Unauthorized("invalid or expired token".to_string()))?;
+        let decoding_key = DecodingKey::from_secret(state.jwt_secret.as_bytes())
+            .map_err(|err| ApiError::Internal(format!("invalid jwt secret: {err}")))?;
+
+        let token_data = decode::<Claims>(token, &decoding_key, &Validation::default())
+            .map_err(|_| ApiError::Unauthorized("invalid or expired token".to_string()))?;
 
         let user_id = Uuid::parse_str(&token_data.claims.sub)
             .map_err(|_| ApiError::Unauthorized("invalid token subject".to_string()))?;
@@ -289,10 +288,9 @@ fn issue_token(user_id: Uuid, email: &str, secret: &str) -> Result<String, ApiEr
         exp: now + TOKEN_TTL_SECONDS,
     };
 
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .map_err(|err| ApiError::Internal(format!("jwt encoding failed: {err}")))
+    let encoding_key = EncodingKey::from_secret(secret.as_bytes())
+        .map_err(|err| ApiError::Internal(format!("invalid jwt secret: {err}")))?;
+
+    encode(&Header::default(), &claims, &encoding_key)
+        .map_err(|err| ApiError::Internal(format!("jwt encoding failed: {err}")))
 }
