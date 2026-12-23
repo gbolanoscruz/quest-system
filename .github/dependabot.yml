@@ -10,6 +10,7 @@ updates:
       prefix: "chore(deps)"
     labels:
       - "dependencies"
+
   - package-ecosystem: "cargo"
     directory: "/backend"
     schedule:
@@ -21,3 +22,8 @@ updates:
     labels:
       - "dependencies"
       - "backend"
+    groups:
+      rust-crypto:
+        patterns:
+          - "hmac"
+          - "sha2"
