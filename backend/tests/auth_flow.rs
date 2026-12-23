@@ -59,7 +59,7 @@ async fn me_rejects_missing_and_invalid_tokens() {
     let unsupported_algorithm_error = encode(
         &Header::new(Algorithm::RS256),
         &json!({"sub": "not-a-user"}),
-        &EncodingKey::from_secret(TEST_SECRET.as_bytes()),
+        &EncodingKey::from_secret(TEST_SECRET.as_bytes()).unwrap(),
     )
     .unwrap_err();
     assert_eq!(

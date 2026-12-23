@@ -25,20 +25,10 @@ This repository (`gbolanoscruz/quest-system`) is developed with a **human-archit
 - **Auth & Tenant Isolation:** Protect all user-owned endpoints with `crate::auth::AuthUser` and scope every query/mutation by `user_id = auth_user.user_id`. Return `404 Not Found` (not `403`) when a user accesses another user's resource ID.
 - **Error Handling:** Return `Result<..., crate::error::ApiError>` from handlers; never expose raw SQL or internal error strings to clients.
 - **Cryptography:**
-  - Passwords: `argon2` (Argon2id) inside `tokio::task::spawn_blocking`.
-  - JWTs: `jsonwebtoken` v10 with the custom HMAC-only RustCrypto provider in `src/auth/crypto.rs` (`HS256` only; do not enable unused asymmetric algorithms or PEM parsing).
-- **Security & CodeQL Hygiene:**
-  - Cap user-supplied collection lengths explicitly (e.g., `MAX_SUB_QUESTS_PER_QUEST = 100`) and avoid `Vec::with_capacity(user_len)` to prevent uncontrolled allocation alerts.
-  - Use checked arithmetic (`checked_mul`, `checked_div`) for percentage/progress calculations.
-- **Migrations:** Never edit a migration file in `backend/migrations/` once merged to `main`. Always create a new timestamped `.sql` migration.
-- **Testing & Coverage:** Put integration tests in `backend/tests/`. Tests requiring PostgreSQL must read `DATABASE_URL` and skip cleanly if unset locally. **CI enforces >= 80% line coverage** (`cargo-llvm-cov`) — every new handler, validation branch, and error path must be covered.
-
-### Web (`web/` — Next.js)
-- Follow **ADR-003 strictly:** never store JWTs in `localStorage`, `sessionStorage`, or JS-readable cookies. Use Next.js Route Handlers as a same-origin BFF setting `HttpOnly; Secure; SameSite=Lax; Path=/` cookies.
-- Keep TypeScript strict (`no any`), write Vitest unit/component tests, and validate external/user URLs before rendering.
-
-### Android (`android/` — Kotlin)
-- Offline-first with Room + Retrofit/OkHttp sync; store JWTs exclusively in Android Keystore-backed encrypted storage (`ADR-003`).
+  - Passwords: `argon2` (Argon2id) executed inside `tokio::task::spawn_blocking`.
+  - JWTs: `jsonwebtoken` v12 with a RustCrypto HMAC-only provider (`hmac` + `sha2`); do not enable unused asymmetric algorithms or PEM parsing.
+- **Migrations:** Never edit an existing migration file in `backend/migrations/` once merged to `main`. Always create a new timestamped `.sql` migration for schema changes.
+- **Testing:** Put integration tests in `backend/tests/`. Tests requiring PostgreSQL must read `DATABASE_URL` and skip cleanly if unset locally while running in full on GitHub Actions CI.
 
 ## 4. Mandatory Verification Before Committing
 Run the harness script from the repository root (start Postgres first via `docker compose -f docker-compose.dev.yml up -d` when running full integration + coverage tests):
